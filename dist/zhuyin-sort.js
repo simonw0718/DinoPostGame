@@ -75,10 +75,8 @@
   const makeKidSpan = value => { const span = document.createElement('span'); setKidText(span, value); return span; };
 
   new Image().src = 'assets/dinopost-workmark-stamp-transparent-v1.webp';   // 先載好，蓋章時不閃
-  const sounds = Object.fromEntries(['correct', 'stamp', 'wrong', 'finish'].map(k => {
-    const a = new Audio(`assets/audio/effects/${k}.mp3`); a.preload = 'auto'; a.volume = .9; return [k, a];
-  }));
-  const playSound = kind => { const s = sounds[kind]; s.pause(); try { s.currentTime = 0; } catch { /* ok */ } s.play().catch(() => {}); };
+  // 音效一律走共用混音器（導演 2026-11-12：玩過一輪後投信沒聲音——原本另開 <audio>，iPhone 上會和語音／BGM 互搶）
+  const playSound = kind => Dino.sfx(kind, .9);
 
   const state = { words: [], activePool: [], round: [], choices: [], index: 0, attempts: 0, streak: 0, firstTry: 0, phase: 'loading',
     armed: false, dragging: false, audio: null, cast: null, dino: Dino.dinoMode(), bg: 0, courier: 0,
@@ -335,6 +333,7 @@
   }
   function playPrompt() {
     const word = state.round[state.index];
+    if (state.format !== 'picture') return;   // 看注音：作答前不念中文，不然不用讀也能配對（導演 2026-11-12）；送對後才念
     if (!word?.zhAudio) return;
     // 同一個播放器換音檔：iPhone 點過一次後，自動接下一封也能出聲
     if (!state.audio) state.audio = new Audio();
@@ -361,7 +360,7 @@
     state.choices = choicesFor(word, state.activePool);
     renderMailboxes(state.choices);
     $('receipt').hidden = true; $('postmark').classList.remove('is-stamping');
-    $('nextButton').hidden = true; $('replayButton').hidden = false;
+    $('nextButton').hidden = true; $('replayButton').hidden = !picture;   // 看注音沒有「再聽一次」
     $('ghost').hidden = state.index !== 0;   // 示範手指只在第一封
     const letter = $('letter');
     letter.hidden = false; letter.classList.remove('is-armed', 'is-dragging'); letter.style.opacity = '';
@@ -454,6 +453,7 @@
     $('receiptZh').classList.toggle('is-long', word.zh.length > 3);
     $('receiptEn').textContent = word.en;
     $('receipt').hidden = false;
+    if (state.format !== 'picture' && state.autoAudio && word.zhAudio) Dino.voice(word.zhAudio);   // 看注音：送對了才念出答案
     await animate($('receipt'), { opacity: [0, 1], transform: ['translateY(30px) scale(.9)', 'translateY(0) scale(1)'] }, { type: 'spring', stiffness: 320, damping: 22, duration: dur(.3) }).finished;
     $('postmark').classList.add('is-stamping');
     await wait(210);
